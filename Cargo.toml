@@ -1,0 +1,32 @@
+[package]
+name = "obs-restreamer"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95.0"
+license = "GPL-2.0"
+description = "OBS Studio dock that controls a datarhei Restreamer server: channels, egresses, stream target and automation."
+publish = false
+
+[dependencies]
+obs-rs = { path = "../..", default-features = false, features = ["frontend-api"] }
+log = "0.4"
+qtrs = "0.5.9"
+# The API client lives in its own repository; pinned to a reviewed commit.
+restreamer = { git = "https://github.com/Bluscream/restreamer-rs", rev = "ca869509c1f389fcee43d6c8bd92834d9dfd2b47" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[features]
+default = ["obs-33"]
+# Pass-through OBS major-version selectors, matching the other plugins.
+obs-30 = ["obs-rs/obs-30"]
+obs-31 = ["obs-rs/obs-31"]
+obs-32 = ["obs-rs/obs-32"]
+obs-33 = ["obs-rs/obs-33"]
+
+[lib]
+name = "obs_restreamer"
+crate-type = ["cdylib"]
+
+[lints]
+workspace = true
