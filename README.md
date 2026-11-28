@@ -57,21 +57,44 @@ streaming. Each action refreshes at once.
 
 ## Build and install
 
-Linux:
+The plugin is built on the [obs-rs](https://github.com/Bluscream/obs-rs) SDK, included as the
+git submodule `obs-rs/` (pinned to a tested commit). Fetch it and the OBS headers for your OBS
+version only (obs-rs carries several OBS releases as submodules):
 
 ```sh
-git submodule update --init obs-sys-rs/obs-v33
-cargo build --release -p obs-restreamer
+git clone https://github.com/Bluscream/obs-restreamer
+cd obs-restreamer
+git submodule update --init obs-rs
+git -C obs-rs submodule update --init --depth 1 obs-sys-rs/obs-v33
+```
+
+Linux needs OBS's development files, Qt 6 and libclang (see the obs-rs README):
+
+```sh
+cargo build --release
 ```
 
 Copy `target/release/libobs_restreamer.so` to
 `~/.config/obs-studio/plugins/obs_restreamer/bin/64bit/`. OBS has not published its new Linux
 plugin layout yet, so this uses the legacy one. The Linux install has not been tested yet.
 
-Windows: cross-compile on Linux with [`cross/windows`](../../cross/windows/README.md)
-(`PLUGIN=obs-restreamer`) and copy `target/windows-dist/obs_restreamer` into
-`%ProgramData%\obs-studio\plugins\`, so the DLL ends up at
-`%ProgramData%\obs-studio\plugins\obs_restreamer\obs_restreamer.dll` (OBS 33's flat layout).
+Windows: cross-compile on Linux with obs-rs's
+[`cross/windows`](https://github.com/Bluscream/obs-rs/tree/master/cross/windows) build, run
+from this repository's root inside its Docker image:
+
+```sh
+PLUGIN=obs-restreamer OBS_DLL_DIR=/path/to/obs/bin/64bit bash obs-rs/cross/windows/build.sh
+```
+
+Copy `target/windows-dist/obs_restreamer` into `%ProgramData%\obs-studio\plugins\`, so the DLL
+ends up at `%ProgramData%\obs-studio\plugins\obs_restreamer\obs_restreamer.dll` (OBS 33's flat
+layout). Tested with OBS 33.0.0 on Windows.
+
+## Development
+
+`cargo fmt --check`, `cargo clippy --all-targets --all-features`, `cargo test`,
+`cargo doc --no-deps` and `cargo build --release` must all pass without warnings. The
+`.github/workflows/build.yml` workflow runs them on demand (manual trigger only).
 
 ## License
 
