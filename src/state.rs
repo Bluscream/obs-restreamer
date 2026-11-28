@@ -12,13 +12,17 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 
+use std::ffi::CString;
+
+use obs_rs::data::DataObj;
 use obs_rs::frontend::{self, StreamTarget};
+use obs_rs::source::SourceRef;
 use restreamer::{Channel, ChannelId, Command, ProcessId, PublishTarget, newly_failed};
 
 use crate::settings::Settings;
 use crate::view::{self, Row, Target};
 use crate::worker::{Reply, Request, Worker};
-use crate::{LOG_PREFIX, dock};
+use crate::{LOG_PREFIX, dock, playback, source};
 
 struct State {
     config_path: PathBuf,
@@ -39,6 +43,10 @@ struct State {
 
 thread_local! {
     static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
+    /// Hidden "Restreamer" sources the Preview button opens projectors on,
+    /// one per channel; released on `Exit`.
+    static PREVIEWS: RefCell<Vec<(ChannelId, String, SourceRef)>> =
+        const { RefCell::new(Vec::new()) };
 }
 
 /// The network thread; a `static` because `obs_module_unload` joins it.
@@ -102,6 +110,61 @@ pub fn init(config_path: PathBuf) {
 pub fn shutdown() {
     UI_ALIVE.store(false, Ordering::Release);
     STATE.take();
+    PREVIEWS.take();
+}
+
+/// Opens a windowed projector on the selected channel, through a hidden
+/// "Restreamer Output" source (not listed, not saved) kept for the session.
+pub fn preview() {
+    let Some(Target::Channel(channel)) = selected() else {
+        dock::set_status("Select a channel to preview.", false);
+        return;
+    };
+    let channel_name = with_state(|state| {
+        state
+            .channels
+            .iter()
+            .find(|c| c.id == channel)
+            .map(|c| c.name.clone())
+    })
+    .flatten()
+    .unwrap_or_else(|| channel.to_string());
+    let existing = PREVIEWS.with_borrow(|previews| {
+        previews
+            .iter()
+            .find(|(id, ..)| *id == channel)
+            .map(|(_, name, _)| name.clone())
+    });
+    let name = match existing {
+        Some(name) => name,
+        None => match create_preview(channel, &channel_name) {
+            Ok(name) => name,
+            Err(err) => {
+                dock::set_status(&format!("Could not create the preview: {err}."), true);
+                return;
+            }
+        },
+    };
+    match frontend::open_projector("Source", -1, "", &name) {
+        Ok(()) => dock::set_status(&format!("Opened a preview of \"{channel_name}\"."), false),
+        Err(err) => dock::set_status(&format!("Could not open the preview: {err}."), true),
+    }
+}
+
+fn create_preview(channel: ChannelId, channel_name: &str) -> Result<String, String> {
+    let name = format!("Restreamer preview: {channel_name}");
+    let c_name = CString::new(name.as_str()).map_err(|e| e.to_string())?;
+    let mut settings = DataObj::new();
+    settings.set_string(
+        c"channel",
+        CString::new(channel.to_string()).map_err(|e| e.to_string())?,
+    );
+    settings.set_string(c"protocol", c"hls");
+    let mut source =
+        SourceRef::create(source::ID, &c_name, Some(&settings)).map_err(|e| e.to_string())?;
+    source.set_hidden(true);
+    PREVIEWS.with_borrow_mut(|previews| previews.push((channel, name.clone(), source)));
+    Ok(name)
 }
 
 /// `obs_module_unload`: stop and join the network thread.
@@ -144,6 +207,14 @@ pub fn on_reply(reply: Reply) {
             }
         }
         Reply::Target(channel, result) => apply_target(channel, result),
+        Reply::Server(url, rtmp) => {
+            let rtmp = rtmp
+                .inspect_err(|err| {
+                    log::warn!("{LOG_PREFIX} no RTMP settings, sources play HLS only: {err}");
+                })
+                .ok();
+            playback::set_server(url, rtmp);
+        }
         Reply::Tested(Ok(text)) => dock::set_status(&text, false),
         Reply::Tested(Err(err)) => dock::set_status(&format!("Test failed: {err}."), true),
     }
@@ -179,6 +250,7 @@ fn show_channels(channels: Vec<Channel>) {
             Channel::find_egress(&channels, id).is_some_and(|e| !view::recovered(&e.status))
         });
         state.rows = view::rows(&channels, &state.settings.auto_egresses, &state.alerts);
+        playback::set_channels(&channels);
         state.channels = channels;
         dock::show_rows(&state.rows);
         let failed: Vec<&str> = state

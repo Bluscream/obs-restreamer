@@ -12,9 +12,10 @@ obs-rs = { path = "../..", default-features = false, features = ["frontend-api"]
 log = "0.4"
 qtrs = "0.5.9"
 # The API client lives in its own repository; pinned to a reviewed commit.
-restreamer = { git = "https://github.com/Bluscream/restreamer-rs", rev = "ca869509c1f389fcee43d6c8bd92834d9dfd2b47" }
+restreamer = { git = "https://github.com/Bluscream/restreamer-rs", rev = "50d4d95cbe8694c4f4787145392ce88fcff810f1" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+url = "2"
 
 [features]
 default = ["obs-33"]

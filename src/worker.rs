@@ -33,6 +33,8 @@ pub enum Reply {
     Commanded(Command, Vec<(ProcessId, restreamer::Result<()>)>),
     Target(ChannelId, restreamer::Result<PublishTarget>),
     Tested(restreamer::Result<String>),
+    /// The server URL and its RTMP settings, fetched after connecting.
+    Server(url::Url, restreamer::Result<restreamer::RtmpConfig>),
     /// A request needed a server, but none is configured.
     NotConnected,
 }
@@ -86,6 +88,8 @@ fn run(inbox: &Receiver<Request>, sink: &dyn Fn(Reply)) {
                 match connection.map(|c| connect(&c)) {
                     Some(Ok(mut connected)) => {
                         sink(Reply::Channels(fetch(&mut connected)));
+                        let rtmp = connected.rtmp_config();
+                        sink(Reply::Server(connected.base_url().clone(), rtmp));
                         client = Some(connected);
                     }
                     Some(Err(err)) => sink(Reply::Channels(Err(err))),

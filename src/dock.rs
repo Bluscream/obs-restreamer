@@ -142,6 +142,7 @@ fn build() -> Option<DockUi> {
     let (more, more_layout) = button_row(vec![
         button("Use for OBS", state::use_for_obs),
         button("With OBS on/off", state::toggle_automation),
+        button("Preview", state::preview),
         button("Refresh", state::refresh),
         button("⚙", toggle_settings),
     ]);

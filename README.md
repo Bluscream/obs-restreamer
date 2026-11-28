@@ -16,6 +16,15 @@ v2 server (datarhei Core v3 API) without leaving OBS.
   stopped when it stops. Off for every egress by default.
 - **Failure alert**: when an egress fails while OBS is live, the OBS log gets a warning and the
   dock shows the egress as `⚠ FAILED` with a red status line until it recovers.
+- **"Restreamer Output" source**: *Sources → + → Restreamer Output* plays a channel inside
+  OBS, video and audio. Pick the **Output** (channel) and HLS (what the Restreamer player uses,
+  a few seconds behind) or RTMP (lower latency). It wraps a private Media Source and decodes
+  only while shown. The playback URL is filled in once the dock has connected and is kept in
+  the scene collection, so the source also works before the dock connects; with no output
+  selected, the URL field is a free-form override. An RTMP URL contains the server token.
+- **Preview**: opens a windowed projector of the selected channel (through a hidden
+  "Restreamer Output" source that is not listed or saved). Dockable preview panels are
+  planned.
 
 The API client is the separate [`restreamer`](https://github.com/Bluscream/restreamer-rs)
 crate (no OBS or UI code, tested against a mock server). The plugin runs it on its own

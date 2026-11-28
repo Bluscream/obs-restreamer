@@ -3,6 +3,9 @@
 //! "Use for OBS" to point OBS's stream at a channel, egresses that follow
 //! OBS's stream, and an alert when an egress fails while OBS is live.
 //!
+//! It also registers a "Restreamer Output" source (`source`) that plays a
+//! channel, fed by the server details in `playback`.
+//!
 //! The API client is the UI-free [`restreamer`] crate. `worker` runs it on
 //! its own thread; `state` and `dock` live on OBS's UI thread; `view`
 //! turns server state into table rows.
@@ -10,7 +13,9 @@
 //! [datarhei Restreamer]: https://github.com/datarhei/restreamer
 
 mod dock;
+mod playback;
 mod settings;
+mod source;
 mod state;
 mod view;
 mod worker;
@@ -53,7 +58,7 @@ impl Module for RestreamerModule {
         &self.context
     }
 
-    fn load(&mut self, _load_context: &mut LoadContext) -> bool {
+    fn load(&mut self, load_context: &mut LoadContext) -> bool {
         let logger = obs_rs::log::Logger::new()
             .with_max_level(log::LevelFilter::Info)
             .with_promote_debug(false);
@@ -61,6 +66,8 @@ impl Module for RestreamerModule {
             // Another plugin in this process already installed a `log` backend.
             eprintln!("{LOG_PREFIX} logger already initialised");
         }
+        let source = source::info(load_context);
+        load_context.register_source(source);
         true
     }
 
