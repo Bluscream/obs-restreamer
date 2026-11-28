@@ -13,24 +13,15 @@ publish = false
 # dependency: cargo would fetch all of obs-rs's submodules, i.e. four full obs-studio checkouts
 # plus their own submodules, while the submodule lets a build init only the headers it needs
 # (`obs-rs/obs-sys-rs/obs-v33`) and reuse obs-rs's Windows cross-build (`obs-rs/cross/windows`).
-obs-rs = { path = "obs-rs", default-features = false, features = ["frontend-api"] }
+obs-rs = { path = "obs-rs", default-features = false, features = ["frontend-api", "settings", "secrets"] }
 log = "0.4"
 qtrs = "0.5.9"
 # The API client lives in its own repository. Pinned to a reviewed commit so a push there
 # cannot change what this plugin builds; bump it deliberately.
 restreamer = { git = "https://github.com/Bluscream/restreamer-rs", rev = "50d4d95cbe8694c4f4787145392ce88fcff810f1" }
-keyring-core = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 url = "2"
-
-# The password lives in the OS credential store (keyring-core with one store per platform).
-[target.'cfg(windows)'.dependencies]
-windows-native-keyring-store = "1"
-
-[target.'cfg(target_os = "linux")'.dependencies]
-# Pure-Rust D-Bus client, so no libdbus is needed at build time.
-zbus-secret-service-keyring-store = { version = "1", features = ["rt-async-io-crypto-rust"] }
 
 [features]
 default = ["obs-33"]

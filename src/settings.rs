@@ -1,6 +1,6 @@
 //! The plugin's settings, stored as JSON in its OBS config directory
 //! (`obs_module_config_path("settings.json")`), except the password, which
-//! lives in the operating system's credential store (`crate::secret`).
+//! lives in the operating system's credential store (`obs_rs::secret`).
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -66,7 +66,7 @@ impl Settings {
     pub fn load_with_secret(path: &Path) -> io::Result<Self> {
         let mut settings = Self::load(path)?;
         if settings.password.is_empty() {
-            match crate::secret::get(&settings.server_url, &settings.username) {
+            match secrets().get(&settings.account()) {
                 Ok(password) => settings.password = password.unwrap_or_default(),
                 Err(err) => log::warn!("[restreamer] could not read the stored password: {err}"),
             }
@@ -81,7 +81,8 @@ impl Settings {
     /// The file is only written once the password is safely stored, so a
     /// failing store never loses it.
     pub fn save_with_secret(&self, path: &Path) -> io::Result<()> {
-        crate::secret::set(&self.server_url, &self.username, &self.password)
+        secrets()
+            .set(&self.account(), &self.password)
             .map_err(io::Error::other)?;
         self.save(path)
     }
@@ -89,51 +90,30 @@ impl Settings {
     /// Removes this login's password from the credential store, e.g. after
     /// the server or username changed.
     pub fn forget_secret(&self) {
-        if let Err(err) = crate::secret::delete(&self.server_url, &self.username) {
+        if let Err(err) = secrets().delete(&self.account()) {
             log::warn!("[restreamer] could not remove the old stored password: {err}");
         }
     }
 
+    /// The credential-store account of this login.
+    fn account(&self) -> String {
+        format!("{}@{}", self.username, self.server_url)
+    }
+
     /// Reads `path`; a missing file gives the defaults.
     fn load(path: &Path) -> io::Result<Self> {
-        match std::fs::read(path) {
-            Ok(bytes) => serde_json::from_slice(&bytes).map_err(io::Error::other),
-            Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(Self::default()),
-            Err(err) => Err(err),
-        }
+        obs_rs::settings::load(path)
     }
 
-    /// Writes `path` (creating its directory) via a temporary file, so a
-    /// crash never leaves half a file behind. The password is not written.
+    /// Writes `path` without the password (see `obs_rs::settings::save`).
     pub fn save(&self, path: &Path) -> io::Result<()> {
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
-        }
-        let json = serde_json::to_vec_pretty(self).map_err(io::Error::other)?;
-        let tmp = path.with_extension("json.tmp");
-        write_private(&tmp, &json)?;
-        std::fs::rename(&tmp, path)
+        obs_rs::settings::save(path, self)
     }
 }
 
-/// Writes a file only the current user can read: it holds a password.
-#[cfg(unix)]
-fn write_private(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    use std::io::Write;
-    use std::os::unix::fs::OpenOptionsExt;
-    let mut file = std::fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(path)?;
-    file.write_all(bytes)
-}
-
-/// On Windows the per-user profile directory already restricts access.
-#[cfg(not(unix))]
-fn write_private(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    std::fs::write(path, bytes)
+/// The plugin's entries in the OS credential store.
+fn secrets() -> obs_rs::secret::Store {
+    obs_rs::secret::Store::new("obs-restreamer")
 }
 
 #[cfg(test)]
