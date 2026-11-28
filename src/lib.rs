@@ -14,6 +14,7 @@
 
 mod dock;
 mod playback;
+mod secret;
 mod settings;
 mod source;
 mod state;
@@ -66,6 +67,7 @@ impl Module for RestreamerModule {
             // Another plugin in this process already installed a `log` backend.
             eprintln!("{LOG_PREFIX} logger already initialised");
         }
+        secret::init();
         let source = source::info(load_context);
         load_context.register_source(source);
         true

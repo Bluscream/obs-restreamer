@@ -41,10 +41,13 @@ and enter:
 | Username / Password | the Restreamer login |
 
 **Test connection** logs in without saving; **Save and connect** stores the settings and
-connects. They live in OBS's plugin config directory as `obs_restreamer/settings.json` (for
-example `%APPDATA%\obs-studio\plugin_config\obs_restreamer\settings.json` on Windows), with the
-password in plain text, the same way OBS stores stream keys; on Linux the file is only
-readable by you. The password is never logged.
+connects. The password goes to the operating system's credential store (Windows Credential
+Manager, or the Secret Service such as GNOME Keyring or KWallet on Linux) under the service
+`obs-restreamer`, as `username@server URL`. Everything else lives in OBS's plugin config
+directory as `obs_restreamer/settings.json` (for example
+`%APPDATA%\obs-studio\plugin_config\obs_restreamer\settings.json` on Windows). Older versions
+kept the password in that file; it is moved to the credential store on the next start. The
+password is never logged.
 
 "Use for OBS" uses the host from the server URL, so enter an address OBS can also stream to
 (not `localhost` unless Restreamer runs on the same machine).

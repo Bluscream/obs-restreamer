@@ -71,7 +71,7 @@ fn with_state<R>(f: impl FnOnce(&mut State) -> R) -> Option<R> {
 
 /// Loads the settings, starts the network thread and connects.
 pub fn init(config_path: PathBuf) {
-    let settings = Settings::load(&config_path).unwrap_or_else(|err| {
+    let settings = Settings::load_with_secret(&config_path).unwrap_or_else(|err| {
         log::warn!(
             "{LOG_PREFIX} could not read {}: {err}; starting unconfigured",
             config_path.display()
@@ -425,11 +425,19 @@ pub fn save_settings() {
         return;
     };
     let result = with_state(|state| {
+        // A different login gets its own store entry; drop the old one.
+        if (
+            state.settings.server_url.as_str(),
+            state.settings.username.as_str(),
+        ) != (settings.server_url.as_str(), settings.username.as_str())
+        {
+            state.settings.forget_secret();
+        }
         state.settings = settings.clone();
         state.alerts.clear();
         state.summary = None;
         state.refreshing = settings.connection().is_some();
-        settings.save(&state.config_path)
+        settings.save_with_secret(&state.config_path)
     });
     if let Some(Err(err)) = result {
         dock::set_status(&format!("Could not save settings: {err}."), true);
