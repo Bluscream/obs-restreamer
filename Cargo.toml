@@ -18,7 +18,7 @@ log = "0.4"
 qtrs = "0.5.9"
 # The API client lives in its own repository. Pinned to a reviewed commit so a push there
 # cannot change what this plugin builds; bump it deliberately.
-restreamer = { git = "https://github.com/Bluscream/restreamer-rs", rev = "50d4d95cbe8694c4f4787145392ce88fcff810f1" }
+restreamer = { git = "https://github.com/Bluscream/restreamer-rs", rev = "ed8ebe957b393117c53a7e80c881e8a63a2fd214" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 url = "2"
